@@ -57,8 +57,6 @@
   .pillar .plabel{font-size:12px;font-weight:700;letter-spacing:.18em;color:var(--muted)}
   .pillar .pgz{font-family:"Noto Serif TC",serif;font-size:clamp(26px,6vw,36px);font-weight:900;line-height:1.25;margin:2px 0}
   .pillar .pshen{font-size:12.5px;color:#3f454e;line-height:1.5}
-  .pillar .pnayin{font-size:12px;color:var(--faint);margin-top:5px;line-height:1.45}
-  .pillar .pnayin .nlabel{display:block;font-size:10.5px;letter-spacing:.2em}
   .daymaster{margin:12px 0 0;font-size:13.5px;color:#3f454e}
   .daymaster b{color:var(--ink)}
 
@@ -188,6 +186,22 @@
     .month-tabs,.nav-btn{display:none}
     .card,.detail{break-inside:avoid}
   }
+
+.add h3{margin:14px 0 4px;font-size:15px}.add p{margin:4px 0;line-height:1.7}.add button{font:inherit;text-align:left;width:100%;min-height:44px;margin-top:6px;padding:8px 12px;border:1px solid #ddd;border-radius:10px;background:#fff;color:inherit}
+#today-card{border:2px solid #1f4e9c}
+.rel-item{padding:12px 0;border-top:1px solid #eee}.more{margin-top:14px;border-top:1px solid #eee}.more summary{min-height:44px;padding-top:12px;font-weight:700;cursor:pointer}.legend-more{margin:0;border:0}.legend-more summary{padding:6px 0}
+#pillars.mp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;text-align:center}
+.mp-col{border:1px solid #e4ded6;border-radius:12px;overflow:hidden;background:#fff}
+.mp-head{padding:8px 0;color:#8a847d;font-family:"Noto Serif TC",serif;border-bottom:1px solid #eee8e0}
+.mp-col.day .mp-head{background:#6f755b;color:#fff}
+.mp-stem,.mp-branch{display:flex;flex-direction:column;align-items:center;padding:8px 0;border-bottom:1px solid #eee8e0}
+.mp b{font-family:"Noto Serif TC",serif;font-size:36px;line-height:1.25}
+.mp small{color:#99938c;font-size:12px}
+.mp-tag{font-size:13px;color:#5f5a54;border:1px solid #ddd6cd;border-radius:8px;padding:1px 8px;margin-bottom:4px}
+.mp-tag.me{border-color:transparent;font-weight:700}
+.mp-hidden{display:flex;flex-direction:column;gap:4px;padding:6px 3px}
+.mp-hidden span{font-size:12px;white-space:nowrap;border:1px solid #eae5dd;border-radius:7px;padding:3px 0}
+.mp-none{color:#99938c;font-size:13px;padding:24px 0}
 </style>
 </head>
 <body>
@@ -297,9 +311,6 @@ var SHISHEN_NOTES = {
 };
 /* 地支本氣的天干序號：子癸 丑己 寅甲 卯乙 辰戊 巳丙 午丁 未己 申庚 酉辛 戌戊 亥壬 */
 var BENQI = [9,5,0,1,4,2,3,5,6,7,4,8];
-var NAYIN = ["海中金","爐中火","大林木","路旁土","劍鋒金","山頭火","澗下水","城頭土","白蠟金","楊柳木",
-  "泉中水","屋上土","霹靂火","松柏木","長流水","沙中金","山下火","平地木","壁上土","金箔金",
-  "覆燈火","天河水","大驛土","釵釧金","桑柘木","大溪水","沙中土","天上火","石榴木","大海水"];
 /* 24 節氣：[名稱, 太陽黃經, 預估月, 預估日, 換入月支序號（null = 中氣，不換月）] */
 var TERM_DEFS = [
   ["小寒",285,1,5,1],["大寒",300,1,20,null],["立春",315,2,4,2],["雨水",330,2,19,null],
@@ -391,8 +402,7 @@ function pillarInfo(stemIdx, branchIdx){
     stem:STEMS[stemIdx], branch:BRANCHES[branchIdx],
     stemShishen:shishenOf(DAY_MASTER_IDX, stemIdx),
     branchShishen:shishenOf(DAY_MASTER_IDX, BENQI[branchIdx]),
-    stemElement:STEM_ELEM[stemIdx], branchElement:STEM_ELEM[BENQI[branchIdx]],
-    nayin:NAYIN[Math.floor(n / 2)]};
+    stemElement:STEM_ELEM[stemIdx], branchElement:STEM_ELEM[BENQI[branchIdx]]};
 }
 function yearPillar(y){ return pillarInfo(mod(y - 4, 10), mod(y - 4, 12)); }
 /* 某日所屬的八字年（立春當天起算新年） */
@@ -572,10 +582,6 @@ function renderNatal(){
       shen.appendChild(el("br"));
       shen.appendChild(document.createTextNode(info.branch + " " + info.branchShishen));
       card.appendChild(shen);
-      var nayin = el("div","pnayin");
-      nayin.appendChild(el("span","nlabel","納音"));
-      nayin.appendChild(document.createTextNode(info.nayin));
-      card.appendChild(nayin);
     }
     box.appendChild(card);
   });
@@ -638,8 +644,6 @@ function renderYearParts(y){
   var meta = document.getElementById("liunian-meta");
   meta.innerHTML = "";
   meta.appendChild(document.createTextNode(yp.stem + " " + yp.stemShishen + " · " + yp.branch + " " + yp.branchShishen));
-  meta.appendChild(el("br"));
-  meta.appendChild(document.createTextNode("納音 " + yp.nayin));
   var ul = document.getElementById("liunian-notes");
   ul.innerHTML = "";
   if(dayun){
@@ -875,6 +879,134 @@ function renderDetail(){
   box.appendChild(tagsBox);
 }
 
+
+/* 通用關係計算（供新增的今日重點／詳情使用；原本的 DAY_TAGS 查詢表不動） */
+var HE_PAIRS = [[0,1],[2,11],[3,10],[4,9],[5,8],[6,7]];
+var XING_GROUPS = [[2,5,8],[1,10,7],[0,3]];
+var XING_SELF = [4,6,9,11];
+var SANHE_GROUPS = [[8,0,4],[11,3,7],[2,6,10],[5,9,1]];
+function inPair(pairs, a, b){
+  return pairs.some(function(p){ return (p[0]===a&&p[1]===b)||(p[0]===b&&p[1]===a); });
+}
+function isXing(a, b){
+  if(a === b) return XING_SELF.indexOf(a) >= 0;
+  return XING_GROUPS.some(function(g){ return g.indexOf(a)>=0 && g.indexOf(b)>=0; });
+}
+function sanheGroupOf(a){
+  for(var i=0;i<SANHE_GROUPS.length;i++) if(SANHE_GROUPS[i].indexOf(a)>=0) return SANHE_GROUPS[i];
+  return null;
+}
+function natalBranches(){
+  return profile.pillars.filter(function(p){ return p.branchIdx != null; })
+    .map(function(p){ return {label:p.label.replace("柱","支"), branchIdx:p.branchIdx}; });
+}
+
+var DOCARE={"比肩":["約夥伴分工、自己動手推進","各持己見"],"劫財":["對帳、把分攤方式講清楚","衝動花錢、借貸"],"食神":["創作、分享、好好吃飯休息","拖延答應的事"],"傷官":["發想、提案、解決卡關","說話太直"],"偏財":["拓展人脈、看新機會","冒進投入"],"正財":["記帳、收付款、處理例行事","只顧細節、太保守"],"七殺":["處理棘手事、設定期限","硬撐、情緒緊繃"],"正官":["送件、開會、照流程辦事","給自己太大壓力"],"偏印":["研究、進修、獨處思考","想太多、遲遲不行動"],"正印":["學習、請教長輩、整理文件","依賴別人、步調偏慢"]};
+var AREA={"年":"長輩、外部人際","月":"工作、同事、父母","日":"自己、伴侶、居家","時":"晚輩、作品、未來計畫"};
+function areaText(t){var a=Object.keys(AREA).filter(function(k){return t.indexOf(k+"支")>-1||t.indexOf(k+"·")>-1;});return a.map(function(k){return AREA[k];}).join("；");}
+var todayCard=el("section","card add");todayCard.id="today-card";
+var topGrid=document.querySelector(".top-grid");topGrid.parentNode.insertBefore(todayCard,topGrid);
+function renderToday(){
+  var TODAY=todayState();
+  var d=monthModel(TODAY.year,TODAY.month).days[TODAY.day-1],n=DOCARE[d.shishen];
+  todayCard.innerHTML="";
+  todayCard.appendChild(el("h2",null,"今日重點　"+TODAY.month+"/"+TODAY.day+" "+d.gz+"日・"+d.shishen));
+  todayCard.appendChild(el("p",null,"適合："+n[0]));
+  todayCard.appendChild(el("p",null,"留意："+n[1]));
+  d.tags.forEach(function(t){var a=areaText(t.t);if(a)todayCard.appendChild(el("p",null,t.t+"：可多觀察"+a));});
+  var b=el("button",null,"看今天的完整內容");b.type="button";
+  b.onclick=function(){setYearMonth(TODAY.year,TODAY.month,TODAY.day,true);};
+  todayCard.appendChild(b);
+}
+var baseRender=render;
+render=function(){
+  baseRender();
+  var box=document.getElementById("detail");
+  var ts=box.querySelector(".today-shishen");
+  ts.querySelector("h3").textContent="當日十神";
+  box.querySelectorAll(".tag-row").forEach(function(r){var a=areaText(r.querySelector(".chip").textContent);if(a)r.querySelector("p").appendChild(document.createTextNode(" 相關面向："+a+"。"));});
+  var old=document.getElementById("focus");if(old)old.remove();
+  var dayB=profile.pillars.filter(function(p){return p.label==="日柱";})[0].branchIdx;
+  var f=el("div","add");f.id="focus";f.appendChild(el("h3",null,"本月與日支（"+BRANCHES[dayB]+"）有關的日子"));
+  var he=HE_PAIRS.filter(function(p){return p.indexOf(dayB)>-1;})[0];
+  [[(dayB+6)%12,"沖日支：行程或想法易有變動，預留彈性"],[he[0]===dayB?he[1]:he[0],"合日支：適合協調、約談"]].forEach(function(x){
+    var ds=currentModel.days.filter(function(d){return d.branch===BRANCHES[x[0]];});
+    f.appendChild(el("p",null,ds.map(function(d){return state.month+"/"+d.d;}).join("、")+"　"+x[1]));
+  });
+  var c=document.getElementById("month-counts");c.parentNode.insertBefore(f,c);
+  renderToday();
+};
+
+var REL_TEXT={
+chong:["沖","和長輩或外界的步調容易不一致。重要約定先再確認一次。","工作安排可能臨時調整，和同事、父母意見也可能不同。預留緩衝時間。","心情或行程容易起伏，和伴侶避免急著爭對錯。","原訂計畫或晚輩事務可能有變動。先備好替代做法。"],
+xing:["刑","人情往來容易覺得卡卡的。說好的事講清楚。","流程或溝通可能反覆。用文字確認分工，減少誤會。","容易和自己過不去，或在小事上摩擦。放慢一點再回應。","對進度或晚輩容易心急。一次先處理一件。"],
+he:["合","適合問候長輩、聯絡外部人脈。","適合協調工作、找同事合作或陪父母。","適合和伴侶聊聊，安排讓自己舒服的事。","適合陪伴晚輩、推進作品或討論未來規畫。"],
+sanhe:["三合","外部資源較有串連機會，可主動聯繫。","適合團隊合作，把大家的分工串起來。","適合邀身邊的人一起完成想做的事。","適合為長期計畫找幫手。"],
+fuyin:["伏吟","過去的人情或長輩話題可能再出現。先聽完再決定。","熟悉的工作問題或家中話題可能又浮上來。適合整理舊事。","心裡掛念的事容易反覆想。給自己一點休息。","舊計畫或晚輩的事可能重提。適合回頭檢視、修正。"]};
+var PILLAR_KEYS=["年","月","日","時"];
+var lastRender=render;
+render=function(){
+  lastRender();
+  var day=currentModel.days[state.day-1],box=document.getElementById("detail");
+  var head=box.querySelector(".detail-head"),gz=head.querySelector(".detail-gz");
+  gz.textContent=day.gz+"日・"+day.shishen;
+  var tip=box.querySelector(".today-shishen");
+  tip.querySelector("h3").textContent="當日提醒";
+  var shen=tip.querySelector(".ts-name");if(shen)shen.remove();
+  var rel=el("div","add");rel.appendChild(el("h3",null,"跟你的命盤"));
+  var br=BRANCHES.indexOf(day.branch),group=sanheGroupOf(br),natal=natalBranches(),count=0;
+  day.tags.forEach(function(t){
+    natal.forEach(function(nb){
+      var hit=t.k==="sanhe"?(nb.branchIdx!==br&&group.indexOf(nb.branchIdx)>-1):t.t.indexOf(nb.label)>-1;
+      if(!hit)return;
+      var i=PILLAR_KEYS.indexOf(nb.label.charAt(0)),item=el("div","rel-item");
+      item.appendChild(el("span","chip "+t.k,REL_TEXT[t.k][0]+nb.label));
+      item.appendChild(el("small",null,"　"+AREA[PILLAR_KEYS[i]]));
+      item.appendChild(el("p",null,REL_TEXT[t.k][i+1]));
+      rel.appendChild(item);count++;
+    });
+  });
+  if(!count)rel.appendChild(el("p",null,"這天和你的本命地支沒有沖、刑、合、三合或伏吟，照平常步調安排就好。"));
+  var more=el("details","more");more.appendChild(el("summary",null,"命理細節"));
+  var grid=box.querySelector(".detail-grid");
+  grid.querySelectorAll(".kv").forEach(function(r){if(r.textContent.indexOf("日柱")===0)r.remove();});
+  more.appendChild(grid);
+  var old=box.querySelector(".detail-tags");
+  more.appendChild(el("p",null,old.querySelector("h3").textContent));
+  old.remove();
+  box.appendChild(tip);box.appendChild(rel);box.appendChild(more);
+};
+
+(function(){
+  var card=document.getElementById("rel-legend").closest("section");
+  var more=el("details","more legend-more");more.appendChild(el("summary",null,"怎麼看這本月曆"));
+  var h=card.querySelector("h2");if(h)h.remove();
+  while(card.firstChild)more.appendChild(card.firstChild);
+  card.appendChild(more);
+})();
+
+var baseNatal=renderNatal;
+renderNatal=function(){
+  baseNatal();
+  var box=document.getElementById("pillars");box.innerHTML="";box.className="mp";
+  var CANG=["癸","己癸辛","甲丙戊","乙","戊乙癸","丙庚戊","丁己","己丁乙","庚壬戊","辛","戊辛丁","壬甲"];
+  function add(parent,tag,cls,text,g){var n=el(tag,cls,text);if(g!=null)n.style.color=ELEM[STEM_ELEM[g]].color;parent.appendChild(n);return n;}
+  profile.pillars.slice().reverse().forEach(function(pl){
+    var isDay=pl.label==="日柱",c=add(box,"div","mp-col"+(isDay?" day":""));
+    add(c,"div","mp-head",pl.label);
+    if(pl.stemIdx==null){add(c,"p","mp-none","未填寫");return;}
+    var info=pillarInfo(pl.stemIdx,pl.branchIdx),top=add(c,"div","mp-stem");
+    add(top,"span",isDay?"mp-tag me":"mp-tag",isDay?"日元":info.stemShishen);
+    add(top,"b",null,info.stem,pl.stemIdx);
+    add(top,"small",null,(pl.stemIdx%2?"陰":"陽")+STEM_ELEM[pl.stemIdx]);
+    var mainG=STEMS.indexOf(CANG[pl.branchIdx][0]);
+    add(add(c,"div","mp-branch"),"b",null,info.branch,mainG);
+    var hid=add(c,"div","mp-hidden");
+    CANG[pl.branchIdx].split("").forEach(function(h){
+      var g=STEMS.indexOf(h);add(hid,"span",null,h+" "+shishenOf(profile.dayMasterIdx,g),g);
+    });
+  });
+};
 renderNatal();
 render();
 /* 開啟時停在最上面（標題／本命命盤先看到），不自動往下捲到今天那格。
