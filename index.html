@@ -66,10 +66,6 @@
   .liunian ul{margin:12px 0 0;padding:0;list-style:none}
   .liunian li{font-size:13.5px;color:#3f454e;padding:8px 0;border-top:1px solid var(--line-soft)}
   .liunian li:first-child{border-top:0;padding-top:2px}
-.add.good-month{border:1px solid #e8c87a;background:#fdf8e7;border-radius:12px;padding:4px 12px 8px}
-.year-fortune ul{margin:12px 0 0;padding:0;list-style:none}
-.year-fortune li{font-size:13.5px;color:#3f454e;padding:8px 0;border-top:1px solid var(--line-soft)}
-.year-fortune li:first-child{border-top:0;padding-top:2px}
 
   /* ---------- calendar ---------- */
   .cal-card{padding:18px 14px 16px}
@@ -900,34 +896,6 @@ function sanheGroupOf(a){
   for(var i=0;i<SANHE_GROUPS.length;i++) if(SANHE_GROUPS[i].indexOf(a)>=0) return SANHE_GROUPS[i];
   return null;
 }
-/* ================= 每月運勢（生肖地支邏輯） =================
-   出生年支（珊珊：寅）對月支的關係：
-   三合／六合 → ★★★ 好運月；沖／刑／害 → ★ 留意月／變動月；
-   本命（同支）→ ★★ 自我月；其餘 → ★★ 穩定月。
-   提醒文案是每種關係的固定寫法，僅供參考，不是算出來的預測。 */
-var CHONG_PAIRS = [[0,6],[1,7],[2,8],[3,9],[4,10],[5,11]];
-var HAI_PAIRS = [[0,7],[1,6],[2,5],[3,4],[5,8],[8,11],[9,10]];
-var ZODIAC = ["鼠","牛","虎","兔","龍","蛇","馬","羊","猴","雞","狗","豬"];
-function relBetween(a, b){
-  if(inPair(CHONG_PAIRS, a, b)) return {kind:"chong", rel:"沖"};
-  if(a === b) return {kind:"benming", rel:"本命月"};
-  var x = isXing(a, b), h = inPair(HAI_PAIRS, a, b);
-  if(x || h) return {kind:"xinghai", rel:(x ? "刑" : "") + ((x && h) ? "·" : "") + (h ? "害" : "")};
-  if(sanheGroupOf(a) === sanheGroupOf(b) && sanheGroupOf(a) !== null) return {kind:"sanhe", rel:"三合"};
-  if(inPair(HE_PAIRS, a, b)) return {kind:"liuhe", rel:"六合"};
-  return {kind:"pingwen", rel:"平穩"};
-}
-function monthFortune(a, b){
-  var r = relBetween(a, b);
-  if(r.kind === "chong") return {kind:"chong", stars:1, label:"變動月", rel:"沖", advice:"不衝動做大決定，出門、開車多留意"};
-  if(r.kind === "xinghai") return {kind:"xinghai", stars:1, label:"留意月", rel:r.rel, advice:"說話留三分，合約、金錢多確認一次"};
-  if(r.kind === "sanhe") return {kind:"sanhe", stars:3, label:"貴人月", rel:"三合", advice:"主動開口、談合作、約見重要的人"};
-  if(r.kind === "liuhe") return {kind:"liuhe", stars:3, label:"合作月", rel:"六合", advice:"適合簽約、談感情、找人一起做"};
-  if(r.kind === "benming") return {kind:"benming", stars:2, label:"自我月", rel:"本命月", advice:"整理身心，替自己訂下新目標"};
-  return {kind:"pingwen", stars:2, label:"穩定月", rel:"平穩", advice:"照計畫推進，把基本功做扎實"};
-}
-function starsText(n){ return "★★★".slice(0, n); }
-
 function natalBranches(){
   return profile.pillars.filter(function(p){ return p.branchIdx != null; })
     .map(function(p){ return {label:p.label.replace("柱","支"), branchIdx:p.branchIdx}; });
@@ -938,7 +906,6 @@ var AREA={"年":"長輩、外部人際","月":"工作、同事、父母","日":"
 function areaText(t){var a=Object.keys(AREA).filter(function(k){return t.indexOf(k+"支")>-1||t.indexOf(k+"·")>-1;});return a.map(function(k){return AREA[k];}).join("；");}
 var todayCard=el("section","card add");todayCard.id="today-card";
 var topGrid=document.querySelector(".top-grid");topGrid.parentNode.insertBefore(todayCard,topGrid);
-var yearCard=el("section","card year-fortune");yearCard.id="year-fortune";document.getElementById("cal-card").parentNode.insertBefore(yearCard,document.getElementById("cal-card"));
 function renderToday(){
   var TODAY=todayState();
   var d=monthModel(TODAY.year,TODAY.month).days[TODAY.day-1],n=DOCARE[d.shishen];
@@ -951,41 +918,6 @@ function renderToday(){
   b.onclick=function(){setYearMonth(TODAY.year,TODAY.month,TODAY.day,true);};
   todayCard.appendChild(b);
 }
-
-var lastFortuneYear=null;
-function renderYearFortune(){
-  if(lastFortuneYear===state.year&&document.getElementById("year-fortune"))return;
-  lastFortuneYear=state.year;
-  var y=state.year;
-  var yb=profile.pillars.filter(function(p){return p.label==="年柱";})[0].branchIdx;
-  var yp=yearPillar(y);
-  var tai=relBetween(yb,yp.branchIdx);
-  var taiRel=tai.kind==="benming"?"本命年":tai.rel;
-  var good=[],bad=[],noble=[],rows=[];
-  for(var m=1;m<=12;m++){
-    var mm=monthModel(y,m),sg=null;
-    mm.segments.forEach(function(s){if(15>=s.from&&15<=s.to)sg=s;});
-    if(!sg)sg=mm.segments[mm.segments.length-1];
-    var f=monthFortune(yb,sg.info.branchIdx);
-    rows.push({m:m,f:f});
-    if(f.kind==="sanhe"||f.kind==="liuhe"){good.push(m+"月");noble.push("屬"+ZODIAC[sg.info.branchIdx]);}
-    if(f.kind==="chong"||f.kind==="xinghai")bad.push(m+"月");
-  }
-  var card=document.getElementById("year-fortune");
-  card.innerHTML="";
-  var det=el("details","more");
-  det.appendChild(el("summary",null,y+" 年度總覽"));
-  det.appendChild(el("p",null,"與太歲："+taiRel));
-  det.appendChild(el("p",null,"好運月："+(good.length?good.join("、"):"無")));
-  det.appendChild(el("p",null,"留意月："+(bad.length?bad.join("、"):"無")));
-  det.appendChild(el("p",null,"貴人生肖："+(noble.length?noble.join("、"):"無")));
-  det.appendChild(el("p","hint","每月運勢是生肖與月份的關係，每年都一樣；每年不同的是與太歲的關係。"));
-  var ul=el("ul",null);
-  rows.forEach(function(r){ul.appendChild(el("li",null,r.m+"月　"+starsText(r.f.stars)+" "+r.f.label+"（"+r.f.rel+"）"));});
-  det.appendChild(ul);
-  card.appendChild(det);
-}
-
 var baseRender=render;
 render=function(){
   baseRender();
@@ -1002,19 +934,6 @@ render=function(){
     f.appendChild(el("p",null,ds.map(function(d){return state.month+"/"+d.d;}).join("、")+"　"+x[1]));
   });
   var c=document.getElementById("month-counts");c.parentNode.insertBefore(f,c);
-  var oldMF=document.getElementById("month-fortune");if(oldMF)oldMF.remove();
-  var seg=null;currentModel.segments.forEach(function(s){if(15>=s.from&&15<=s.to)seg=s;});
-  if(!seg)seg=currentModel.segments[currentModel.segments.length-1];
-  var ybMF=profile.pillars.filter(function(p){return p.label==="年柱";})[0].branchIdx;
-  var mf=monthFortune(ybMF,seg.info.branchIdx);
-  var mfc=el("div","add"+(mf.stars===3?" good-month":""));mfc.id="month-fortune";
-  mfc.appendChild(el("h3",null,state.month+"月運勢　"+starsText(mf.stars)+" "+mf.label+"（"+mf.rel+"）"));
-  var termInfo=seg.term;
-  if(!termInfo){var ts=termsOfYear(state.year);for(var ti=0;ti<ts.length;ti++){if(ts[ti].tw.m===state.month&&ts[ti].jieBranch!==null){termInfo=ts[ti];break;}}}
-  mfc.appendChild(el("p",null,BRANCHES[seg.info.branchIdx]+"月 · "+(termInfo?termInfo.tw.m+"/"+termInfo.tw.d+" "+termInfo.name+"起":"")));
-  mfc.appendChild(el("p",null,mf.advice));
-  f.parentNode.insertBefore(mfc,f);
-  renderYearFortune();
   renderToday();
 };
 
