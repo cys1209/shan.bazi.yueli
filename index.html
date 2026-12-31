@@ -979,6 +979,7 @@ function renderYearFortune(){
   det.appendChild(el("p",null,"好運月："+(good.length?good.join("、"):"無")));
   det.appendChild(el("p",null,"留意月："+(bad.length?bad.join("、"):"無")));
   det.appendChild(el("p",null,"貴人生肖："+(noble.length?noble.join("、"):"無")));
+  det.appendChild(el("p","hint","每月運勢是生肖與月份的關係，每年都一樣；每年不同的是與太歲的關係。"));
   var ul=el("ul",null);
   rows.forEach(function(r){ul.appendChild(el("li",null,r.m+"月　"+starsText(r.f.stars)+" "+r.f.label+"（"+r.f.rel+"）"));});
   det.appendChild(ul);
